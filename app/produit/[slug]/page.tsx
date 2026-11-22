@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getProductBySlug, richTextToString } from "@/lib/api";
+import { getShippingRates, shippingCostFor } from "@/lib/shipping";
 import ProductDetail from "@/components/ProductDetail";
 import { Metadata } from "next";
 
@@ -64,7 +65,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const [product, shippingRates] = await Promise.all([getProductBySlug(slug), getShippingRates()]);
 
   if (!product) {
     notFound();
@@ -72,6 +73,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "";
   const url = `${siteUrl}/produit/${product.slug || product.documentId}`;
+  const shippingCost = shippingCostFor(product.price, shippingRates);
 
   // Données structurées : prix / dispo / marque dans Google (résultats enrichis + Google Shopping gratuit)
   const productSchema = {
@@ -91,6 +93,22 @@ export default async function ProductPage({ params }: ProductPageProps) {
       availability: "https://schema.org/InStock",
       itemCondition: "https://schema.org/NewCondition",
       seller: { "@type": "Organization", name: process.env.SEO_SITE_NAME },
+      ...(shippingCost !== null && {
+        shippingDetails: {
+          "@type": "OfferShippingDetails",
+          shippingRate: { "@type": "MonetaryAmount", value: shippingCost.toFixed(2), currency: "EUR" },
+          shippingDestination: { "@type": "DefinedRegion", addressCountry: "FR" },
+        },
+      }),
+      // Reprend l'article 8 des CGV : 14 jours, retour par courrier aux frais du client
+      hasMerchantReturnPolicy: {
+        "@type": "MerchantReturnPolicy",
+        applicableCountry: "FR",
+        returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+        merchantReturnDays: 14,
+        returnMethod: "https://schema.org/ReturnByMail",
+        returnFees: "https://schema.org/ReturnFeesCustomerResponsibility",
+      },
     },
   };
 
