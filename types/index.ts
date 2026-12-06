@@ -233,6 +233,11 @@ export interface CartContextType {
 }
 
 // Types pour les tarifs de livraison
+export interface DeliveryEstimateBound {
+  unit: "hour" | "day" | "business_day" | "week" | "month";
+  value: number;
+}
+
 export interface ShippingRate {
   id: string;
   displayName: string;
@@ -243,9 +248,10 @@ export interface ShippingRate {
   } | null;
   freeShippingThreshold: number | null;
   showUnder: number | null;
+  // Forme Stripe : chaque borne est optionnelle
   deliveryEstimate: {
-    minimum: any;
-    maximum: any;
+    minimum: DeliveryEstimateBound | null;
+    maximum: DeliveryEstimateBound | null;
   } | null;
   metadata: Record<string, string>;
 }
