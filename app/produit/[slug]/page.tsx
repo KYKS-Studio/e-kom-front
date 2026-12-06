@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getProductBySlug, richTextToString } from "@/lib/api";
-import { getShippingRates, shippingCostFor } from "@/lib/shipping";
+import { deliveryDaysFor, getShippingRates, shippingCostFor } from "@/lib/shipping";
 import ProductDetail from "@/components/ProductDetail";
 import { Metadata } from "next";
 
@@ -74,6 +74,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "";
   const url = `${siteUrl}/produit/${product.slug || product.documentId}`;
   const shippingCost = shippingCostFor(product.price, shippingRates);
+  const { handling, transit } = deliveryDaysFor(product.price, shippingRates);
 
   // Données structurées : prix / dispo / marque dans Google (résultats enrichis + Google Shopping gratuit)
   const productSchema = {
@@ -98,6 +99,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
           "@type": "OfferShippingDetails",
           shippingRate: { "@type": "MonetaryAmount", value: shippingCost.toFixed(2), currency: "EUR" },
           shippingDestination: { "@type": "DefinedRegion", addressCountry: "FR" },
+          deliveryTime: {
+            "@type": "ShippingDeliveryTime",
+            handlingTime: { "@type": "QuantitativeValue", minValue: handling.min, maxValue: handling.max, unitCode: "DAY" },
+            transitTime: { "@type": "QuantitativeValue", minValue: transit.min, maxValue: transit.max, unitCode: "DAY" },
+          },
         },
       }),
       // Reprend l'article 8 des CGV : 14 jours, retour par courrier aux frais du client
